@@ -1,0 +1,415 @@
+-- Black Hub | Script Selector UI (Compact Blue-Black Lightning Theme)
+-- 1. หาเซิฟคนน้อย
+-- 2. ล็อคกล้อง
+-- 3. ช่วยเล่น v1.6
+-- 4. ลดกราฟฟิกเพิ่มfps
+-- 5. แก้ไขโค้ด
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local parentGui = (gethui and gethui()) or player:WaitForChild("PlayerGui")
+
+if parentGui:FindFirstChild("BlackHub_Selector") then
+	parentGui.BlackHub_Selector:Destroy()
+end
+
+local function makeLoadstring(url)
+	return 'loadstring(game:HttpGet("' .. url .. '"))()'
+end
+
+local function runHttpGetLoadstring(url)
+	local ok, err = pcall(function()
+		local code = game:HttpGet(url)
+		assert(type(code) == "string" and #code > 0, "HttpGet คืนค่าว่าง")
+		local fn = loadstring(code)
+		assert(type(fn) == "function", "loadstring ล้มเหลว")
+		task.spawn(fn)
+	end)
+
+	if not ok then
+		local req = (syn and syn.request) or (http and http.request) or http_request or request
+		assert(req, tostring(err))
+		local res = req({ Url = url, Method = "GET" })
+		assert(res and type(res.Body) == "string" and #res.Body > 0, "โหลดโค้ดไม่สำเร็จ")
+		local fn = loadstring(res.Body)
+		assert(type(fn) == "function", "loadstring ล้มเหลว")
+		task.spawn(fn)
+	end
+end
+
+local ScriptsList = {
+	{
+		Name = "หาเซิฟคนน้อย",
+		Tag = "HOP",
+		Url = "https://raw.githubusercontent.com/c30887612-jpg/Yaann/refs/heads/main/Lua"
+	},
+	{
+		Name = "ล็อคกล้อง",
+		Tag = "CAM",
+		Url = "https://raw.githubusercontent.com/c30887612-jpg/B.H-Shop/refs/heads/main/Lua"
+	},
+	{
+		Name = "ช่วยเล่น v1.6",
+		Tag = "V1.6",
+		Url = "https://raw.githubusercontent.com/c30887612-jpg/BLACK-HUB-SHOP/refs/heads/main/Lua"
+	},
+	{
+		Name = "ลดกราฟฟิกเพิ่มfps",
+		Tag = "FPS",
+		Url = "https://raw.githubusercontent.com/c30887612-jpg/-/refs/heads/main/Lua"
+	},
+	{
+		Name = "แก้ไขโค้ด",
+		Tag = "FIX",
+		Url = "https://raw.githubusercontent.com/c30887612-jpg/Black-hub/refs/heads/main/Lua"
+	}
+}
+
+local WIDTH, HEIGHT = 390, 268
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "BlackHub_Selector"
+gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.Parent = parentGui
+
+-- ปุ่มลอยเปิด-ปิดขนาดเล็ก
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Name = "FloatingToggle"
+toggleBtn.Size = UDim2.new(0, 42, 0, 42)
+toggleBtn.Position = UDim2.new(0.02, 0, 0.5, -21)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(10, 26, 52)
+toggleBtn.Text = "⚡"
+toggleBtn.Font = Enum.Font.GothamBlack
+toggleBtn.TextSize = 18
+toggleBtn.TextColor3 = Color3.fromRGB(145, 238, 255)
+toggleBtn.ZIndex = 10
+toggleBtn.Parent = gui
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(1, 0)
+
+local toggleStroke = Instance.new("UIStroke")
+toggleStroke.Color = Color3.fromRGB(0, 195, 255)
+toggleStroke.Thickness = 1.6
+toggleStroke.Parent = toggleBtn
+
+-- กรอบหลักขนาดกะทัดรัด (ฟ้า-ดำ)
+local main = Instance.new("Frame")
+main.Name = "MainFrame"
+main.Size = UDim2.new(0, WIDTH, 0, HEIGHT)
+main.Position = UDim2.new(0.5, -WIDTH / 2, 0.5, -HEIGHT / 2)
+main.BackgroundColor3 = Color3.fromRGB(8, 12, 22)
+main.BorderSizePixel = 0
+main.ClipsDescendants = true
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+
+local mainGrad = Instance.new("UIGradient")
+mainGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 16, 32)),
+	ColorSequenceKeypoint.new(0.55, Color3.fromRGB(6, 9, 18)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 34, 68))
+})
+mainGrad.Rotation = 135
+mainGrad.Parent = main
+
+local mainStroke = Instance.new("UIStroke")
+mainStroke.Thickness = 1.6
+mainStroke.Color = Color3.fromRGB(0, 185, 255)
+mainStroke.Parent = main
+
+-- เลเยอร์ลายสายฟ้าพื้นหลัง
+local boltLayer = Instance.new("Frame")
+boltLayer.Name = "LightningLayer"
+boltLayer.Size = UDim2.new(1, 0, 1, 0)
+boltLayer.BackgroundTransparency = 1
+boltLayer.ZIndex = 1
+boltLayer.Parent = main
+
+local function drawLightning(parent, points, thickness, color, transparency)
+	local folder = Instance.new("Folder")
+	folder.Parent = parent
+	for i = 1, #points - 1 do
+		local a, b = points[i], points[i + 1]
+		local diff = b - a
+		local dist = diff.Magnitude
+		local seg = Instance.new("Frame")
+		seg.AnchorPoint = Vector2.new(0.5, 0.5)
+		seg.Position = UDim2.fromOffset((a.X + b.X) * 0.5, (a.Y + b.Y) * 0.5)
+		seg.Size = UDim2.fromOffset(dist, thickness)
+		seg.Rotation = math.deg(math.atan2(diff.Y, diff.X))
+		seg.BackgroundColor3 = color
+		seg.BackgroundTransparency = transparency
+		seg.BorderSizePixel = 0
+		seg.ZIndex = 1
+		seg.Parent = folder
+	end
+	return folder
+end
+
+local function spawnBolt()
+	if not main.Parent or not main.Visible then return end
+	local startX = math.random(25, WIDTH - 25)
+	local pts = { Vector2.new(startX, -8) }
+	local y = 28
+	while y < HEIGHT + 10 do
+		startX = math.clamp(startX + math.random(-28, 28), 10, WIDTH - 10)
+		table.insert(pts, Vector2.new(startX, y))
+		y += math.random(28, 52)
+	end
+
+	local glow = drawLightning(boltLayer, pts, 5, Color3.fromRGB(0, 150, 255), 0.78)
+	local core = drawLightning(boltLayer, pts, 1.6, Color3.fromRGB(175, 245, 255), 0.15)
+
+	task.delay(0.1, function()
+		if glow then glow:Destroy() end
+		if core then core:Destroy() end
+	end)
+end
+
+task.spawn(function()
+	while gui.Parent do
+		task.wait(math.random(14, 30) / 10)
+		spawnBolt()
+	end
+end)
+
+-- Header
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 40)
+header.BackgroundColor3 = Color3.fromRGB(10, 22, 42)
+header.BackgroundTransparency = 0.25
+header.BorderSizePixel = 0
+header.ZIndex = 3
+header.Parent = main
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -90, 1, 0)
+title.Position = UDim2.new(0, 12, 0, 0)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBlack
+title.TextSize = 15
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Text = "⚡ BLACK HUB"
+title.TextColor3 = Color3.fromRGB(140, 230, 255)
+title.ZIndex = 4
+title.Parent = header
+
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 24, 0, 24)
+minBtn.Position = UDim2.new(1, -60, 0.5, -12)
+minBtn.BackgroundColor3 = Color3.fromRGB(18, 45, 82)
+minBtn.Text = "-"
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 15
+minBtn.TextColor3 = Color3.fromRGB(180, 240, 255)
+minBtn.ZIndex = 4
+minBtn.Parent = header
+Instance.new("UICorner", minBtn).CornerRadius = UDim.new(0, 6)
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 24, 0, 24)
+closeBtn.Position = UDim2.new(1, -32, 0.5, -12)
+closeBtn.BackgroundColor3 = Color3.fromRGB(35, 18, 48)
+closeBtn.Text = "×"
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 15
+closeBtn.TextColor3 = Color3.fromRGB(120, 220, 255)
+closeBtn.ZIndex = 4
+closeBtn.Parent = header
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+
+-- ช่องค้นหา
+local searchBox = Instance.new("TextBox")
+searchBox.Size = UDim2.new(1, -20, 0, 26)
+searchBox.Position = UDim2.new(0, 10, 0, 46)
+searchBox.BackgroundColor3 = Color3.fromRGB(12, 22, 38)
+searchBox.BackgroundTransparency = 0.2
+searchBox.PlaceholderText = "ค้นหาสคริปต์..."
+searchBox.PlaceholderColor3 = Color3.fromRGB(95, 135, 175)
+searchBox.Text = ""
+searchBox.TextColor3 = Color3.fromRGB(220, 248, 255)
+searchBox.Font = Enum.Font.Gotham
+searchBox.TextSize = 11
+searchBox.ClearTextOnFocus = false
+searchBox.ZIndex = 3
+searchBox.Parent = main
+Instance.new("UICorner", searchBox).CornerRadius = UDim.new(0, 6)
+
+-- รายการสคริปต์
+local list = Instance.new("ScrollingFrame")
+list.Size = UDim2.new(1, -20, 1, -104)
+list.Position = UDim2.new(0, 10, 0, 78)
+list.BackgroundTransparency = 1
+list.ScrollBarThickness = 3
+list.ScrollBarImageColor3 = Color3.fromRGB(0, 195, 255)
+list.CanvasSize = UDim2.new(0, 0, 0, 0)
+list.ZIndex = 3
+list.Parent = main
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 6)
+layout.SortOrder = Enum.SortOrder.LayoutOrder
+layout.Parent = list
+
+-- แถบสถานะ
+local statusBar = Instance.new("TextLabel")
+statusBar.Size = UDim2.new(1, -20, 0, 18)
+statusBar.Position = UDim2.new(0, 10, 1, -21)
+statusBar.BackgroundTransparency = 1
+statusBar.Font = Enum.Font.GothamMedium
+statusBar.TextSize = 10
+statusBar.TextXAlignment = Enum.TextXAlignment.Left
+statusBar.Text = "Status: พร้อมใช้งาน"
+statusBar.TextColor3 = Color3.fromRGB(110, 210, 255)
+statusBar.ZIndex = 3
+statusBar.Parent = main
+
+local ROW_HEIGHT, ROW_PAD = 42, 6
+local cards = {}
+
+for _, item in ipairs(ScriptsList) do
+	local copyCode = makeLoadstring(item.Url)
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.new(1, -4, 0, ROW_HEIGHT)
+	card.BackgroundColor3 = Color3.fromRGB(13, 25, 45)
+	card.BackgroundTransparency = 0.22
+	card.BorderSizePixel = 0
+	card.ZIndex = 4
+	card.Parent = list
+	Instance.new("UICorner", card).CornerRadius = UDim.new(0, 8)
+
+	local cStroke = Instance.new("UIStroke")
+	cStroke.Color = Color3.fromRGB(0, 140, 245)
+	cStroke.Transparency = 0.45
+	cStroke.Thickness = 1
+	cStroke.Parent = card
+
+	local nameLbl = Instance.new("TextLabel")
+	nameLbl.Size = UDim2.new(1, -138, 1, 0)
+	nameLbl.Position = UDim2.new(0, 10, 0, 0)
+	nameLbl.BackgroundTransparency = 1
+	nameLbl.Font = Enum.Font.GothamBold
+	nameLbl.TextSize = 12
+	nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+	nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	nameLbl.Text = "⚡ " .. item.Name
+	nameLbl.TextColor3 = Color3.fromRGB(215, 246, 255)
+	nameLbl.ZIndex = 5
+	nameLbl.Parent = card
+
+	local runBtn = Instance.new("TextButton")
+	runBtn.Size = UDim2.new(0, 76, 0, 28)
+	runBtn.Position = UDim2.new(1, -83, 0.5, -14)
+	runBtn.BackgroundColor3 = Color3.fromRGB(0, 132, 255)
+	runBtn.Font = Enum.Font.GothamBold
+	runBtn.TextSize = 10
+	runBtn.Text = "RUN"
+	runBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	runBtn.ZIndex = 5
+	runBtn.Parent = card
+	Instance.new("UICorner", runBtn).CornerRadius = UDim.new(0, 6)
+
+	local copyBtn = Instance.new("TextButton")
+	copyBtn.Size = UDim2.new(0, 44, 0, 28)
+	copyBtn.Position = UDim2.new(1, -132, 0.5, -14)
+	copyBtn.BackgroundColor3 = Color3.fromRGB(16, 46, 86)
+	copyBtn.Font = Enum.Font.GothamBold
+	copyBtn.TextSize = 10
+	copyBtn.Text = "COPY"
+	copyBtn.TextColor3 = Color3.fromRGB(150, 235, 255)
+	copyBtn.ZIndex = 5
+	copyBtn.Parent = card
+	Instance.new("UICorner", copyBtn).CornerRadius = UDim.new(0, 6)
+
+	copyBtn.MouseButton1Click:Connect(function()
+		if setclipboard then
+			setclipboard(copyCode)
+			statusBar.Text = "Status: คัดลอก " .. item.Name .. " แล้ว"
+		else
+			statusBar.Text = "Status: ไม่รองรับ setclipboard"
+		end
+	end)
+
+	runBtn.MouseButton1Click:Connect(function()
+		statusBar.Text = "Status: กำลังรัน " .. item.Name .. "..."
+		local ok, err = pcall(function()
+			runHttpGetLoadstring(item.Url)
+		end)
+		if ok then
+			statusBar.Text = "Status: รัน " .. item.Name .. " สำเร็จ"
+			TweenService:Create(runBtn, TweenInfo.new(0.16), { BackgroundColor3 = Color3.fromRGB(0, 215, 255) }):Play()
+			task.wait(0.3)
+			TweenService:Create(runBtn, TweenInfo.new(0.22), { BackgroundColor3 = Color3.fromRGB(0, 132, 255) }):Play()
+		else
+			statusBar.Text = "Status: ผิดพลาด — " .. tostring(err)
+		end
+	end)
+
+	table.insert(cards, { Frame = card, SearchText = string.lower(item.Name .. " " .. item.Tag) })
+end
+
+local function refreshCanvas()
+	local visibleCount = 0
+	for _, c in ipairs(cards) do
+		if c.Frame.Visible then
+			visibleCount += 1
+		end
+	end
+	local total = visibleCount > 0 and (visibleCount * ROW_HEIGHT + (visibleCount - 1) * ROW_PAD + 6) or 0
+	list.CanvasSize = UDim2.new(0, 0, 0, total)
+end
+refreshCanvas()
+
+searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+	local q = string.lower(searchBox.Text)
+	for _, c in ipairs(cards) do
+		c.Frame.Visible = (q == "" or string.find(c.SearchText, q, 1, true) ~= nil)
+	end
+	refreshCanvas()
+end)
+
+-- ลากหน้าต่าง (เมาส์ + ทัช)
+local dragging, dragStart, startPos
+header.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = main.Position
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+local minimized = false
+minBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	local targetSize = minimized and UDim2.new(0, WIDTH, 0, 40) or UDim2.new(0, WIDTH, 0, HEIGHT)
+	TweenService:Create(main, TweenInfo.new(0.2, Enum.EasingStyle.Quad), { Size = targetSize }):Play()
+	list.Visible = not minimized
+	searchBox.Visible = not minimized
+	statusBar.Visible = not minimized
+	minBtn.Text = minimized and "+" or "-"
+end)
+
+toggleBtn.MouseButton1Click:Connect(function()
+	main.Visible = not main.Visible
+end)
+
+closeBtn.MouseButton1Click:Connect(function()
+	gui:Destroy()
+end)
